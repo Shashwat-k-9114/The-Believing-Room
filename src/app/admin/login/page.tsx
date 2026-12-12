@@ -1,15 +1,14 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { LoginForm } from "@/components/admin/LoginForm";
-import { adminConfigured, SESSION_COOKIE, verifySessionToken } from "@/lib/admin/session";
+import { SignIn } from "@/components/console/SignIn";
+import { currentProfile, isEditor } from "@/lib/auth";
+import { supabaseConfigured } from "@/lib/supa/config";
 
 export const dynamic = "force-dynamic";
+const safe = (n?: string) => (n && /^\/admin(\/|\?|$)/.test(n) && !n.startsWith("/admin/login") ? n : "/admin");
 
-/** Only same-site /admin paths are valid destinations after signing in. */
-const safeNext = (n: string | undefined) => (n && /^\/admin(\/|\?|$)/.test(n) && !n.startsWith("//") ? n : "/admin");
-
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next } = await searchParams;
-  if (await verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value)) redirect(safeNext(next));
-  return <LoginForm next={safeNext(next)} configured={adminConfigured()} />;
+export default async function ConsoleLogin({ searchParams }: { searchParams: Promise<{ next?: string; denied?: string }> }) {
+  const { next, denied } = await searchParams;
+  const p = await currentProfile();
+  if (p && isEditor(p)) redirect(safe(next));
+  return <SignIn title="Team console" lede="CRM, events, email and the website's content. Team accounts only." next={safe(next)} configured={supabaseConfigured()} denied={Boolean(denied) || Boolean(p)} />;
 }

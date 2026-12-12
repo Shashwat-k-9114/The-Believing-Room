@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { faqs } from "@/content/faq";
+import { faqs as builtIn } from "@/content/faq";
+import { faqs as cmsFaqs } from "@/lib/db/public";
+
+export const revalidate = 300;
+const TOPIC: Record<string, string> = { general: "General", students: "Candidates", recruiters: "Recruiters", colleges: "Colleges", sponsors: "Sponsors", summit: "Summit" };
 import { PageShell } from "@/components/layout/PageShell";
 
 export const metadata: Metadata = {
@@ -8,7 +12,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/faq" },
 };
 
-export default function Faq() {
+export default async function Faq() {
+  const extra = (await cmsFaqs()).map((f) => ({ group: TOPIC[f.topic] ?? f.topic, q: f.question, a: f.answer }));
+  const faqs = [...builtIn, ...extra.filter((e) => !builtIn.some((b) => b.q === e.q))];
   const groups = [...new Set(faqs.map((f) => f.group))];
   const ld = {
     "@context": "https://schema.org",

@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
  * so it renders on its own.
  */
 export function SiteChrome({ before, after, children }: { before: ReactNode; after: ReactNode; children: ReactNode }) {
-  const inAdmin = usePathname().startsWith("/admin");
+  const p = usePathname();
+  const inAdmin = p.startsWith("/admin") || p.startsWith("/portal") || p.startsWith("/ticket/");
   if (inAdmin) return <main id="main">{children}</main>;
   return (
     <>

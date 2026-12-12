@@ -4,10 +4,16 @@ import { cell, FORMS, isFormKey } from "@/lib/forms";
 import { clientIp, json, limitHit, makeRef, readJson, sameOrigin } from "@/lib/security";
 import { appendRow, sheetsConfigured } from "@/lib/sheets";
 import { fieldErrors } from "@/lib/validation";
+import { after } from "next/server";
+import { serviceConfigured } from "@/lib/supa/config";
+import { intake, notifyIntake } from "@/lib/db/intake";
 
 export const runtime = "nodejs";
 
-/** One endpoint for every form: validate, then append a row to that form's tab in the Google Sheet. */
+/**
+ * One endpoint for every form. Validates, then writes to the CRM (Supabase) and mirrors to the Google Sheet when each is
+ * configured. Acknowledgement and team-alert emails go out after the response, so the visitor never waits on email.
+ */
 export async function POST(req: Request, ctx: { params: Promise<{ form: string }> }) {
   const { form } = await ctx.params;
   if (!isFormKey(form)) return json({ error: "not_found", message: "Unknown form." }, 404);
@@ -31,21 +37,38 @@ export async function POST(req: Request, ctx: { params: Promise<{ form: string }
   const parsed = (spec.schema as ZodType<Record<string, unknown>>).safeParse(body);
   if (!parsed.success) return json({ error: "validation", fields: fieldErrors(parsed.error) }, 422);
 
-  if (!sheetsConfigured()) {
-    console.error("[submit] GOOGLE_SHEET_WEBHOOK_URL / GOOGLE_SHEET_SECRET are not set");
+  const useDb = serviceConfigured();
+  const useSheet = sheetsConfigured();
+  if (!useDb && !useSheet) {
+    console.error("[submit] neither Supabase nor the Google Sheet is configured");
     return json({ error: "unavailable", message: "We can't take submissions right now. Please email us instead." }, 503);
   }
 
-  const ref = "prefix" in spec ? makeRef(spec.prefix) : undefined;
-  const columns = ["Submitted at", ...(ref ? ["Reference"] : []), ...Object.values(spec.columns)];
-  const row: Record<string, string | number> = { "Submitted at": new Date().toISOString(), ...(ref ? { Reference: ref } : {}) };
-  for (const [key, label] of Object.entries(spec.columns)) row[label] = cell(parsed.data[key]);
+  const ref = ("prefix" in spec ? makeRef(spec.prefix) : makeRef("TBR-M"));
+  let saved = false;
 
-  try {
-    await appendRow(spec.tab, columns, row);
-  } catch (e) {
-    console.error("[submit] sheet append failed", form, (e as Error).message);
-    return json({ error: "server", message: "We couldn't save that. Please try again in a moment." }, 502);
+  if (useDb) {
+    try {
+      const r = await intake(form, parsed.data, ref);
+      saved = true;
+      after(() => notifyIntake(form, ref, r));
+    } catch (e) {
+      console.error("[submit] CRM write failed", form, (e as Error).message);
+    }
   }
-  return json({ ok: true, ref }, 201);
+
+  if (useSheet) {
+    const columns = ["Submitted at", "Reference", ...Object.values(spec.columns)];
+    const row: Record<string, string | number> = { "Submitted at": new Date().toISOString(), Reference: ref };
+    for (const [key, label] of Object.entries(spec.columns)) row[label] = cell(parsed.data[key]);
+    try {
+      await appendRow(spec.tab, columns, row);
+      saved = true;
+    } catch (e) {
+      console.error("[submit] sheet append failed", form, (e as Error).message);
+    }
+  }
+
+  if (!saved) return json({ error: "server", message: "We couldn't save that. Please try again in a moment." }, 502);
+  return json({ ok: true, ref: "prefix" in spec ? ref : undefined }, 201);
 }

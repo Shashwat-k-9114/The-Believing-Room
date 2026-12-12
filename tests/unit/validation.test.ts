@@ -11,6 +11,7 @@ const validStudent = {
   gradYear: new Date().getFullYear() + 1,
   industry: "it-technology",
   skills: "React, Python",
+  resumeUrl: "https://example.com/asha-resume.pdf",
   pitchSummary: "I built a tool that helps rural clinics schedule vaccine stock and I can demo it live.",
   consentTerms: true,
   consentPrivacy: true,

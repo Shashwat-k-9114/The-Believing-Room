@@ -1,5 +1,7 @@
 # The Believing Room
 
+> **Platform:** CRM, events, portal, CMS and email live in this repo too. See [SETUP-PLATFORM.md](SETUP-PLATFORM.md).
+
 A plain Next.js frontend. No database, no admin area, no payments, no accounts.
 
 - **Content** lives in the code: `src/content/*`, `src/config/*`, and `src/lib/content.ts` (partners, packages, episodes, events).

@@ -8,16 +8,27 @@ import { LiquidButton } from "@/components/liquid/LiquidButton";
 import { PageShell } from "@/components/layout/PageShell";
 import { ElasticPill } from "@/components/liquid/surfaces";
 import { brand } from "@/config/site";
+import { dbEvent } from "@/lib/db/public";
+import { DbEventPage, dbEventMetadata } from "@/components/events/DbEventPage";
+
+export const revalidate = 120;
 
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const e = await publicEvent((await params).slug);
+  const slug = (await params).slug;
+  const e = await publicEvent(slug);
+  if (!e) { const d = await dbEvent(slug); return d ? dbEventMetadata(d) : {}; }
   return e ? { title: e.title, description: e.summary ?? `${e.title}: live internship pitching.`, alternates: { canonical: `/events/${e.slug}` } } : {};
 }
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
-  const e = await publicEvent((await params).slug);
-  if (!e) notFound();
+  const slug = (await params).slug;
+  const e = await publicEvent(slug);
+  if (!e) {
+    const d = await dbEvent(slug);
+    if (!d) notFound();
+    return <DbEventPage e={d} />;
+  }
   const status = e.status as EventStatus;
   const date = formatEventDate(e.startsAt);
   const agenda = e.agenda ?? [];

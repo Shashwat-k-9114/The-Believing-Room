@@ -55,7 +55,7 @@ export function AdminApp() {
   const [now, setNow] = useState(() => Date.now());
   const lastLoad = useRef(0);
   useEffect(() => {
-    onSessionLost = () => router.replace("/admin/login");
+    onSessionLost = () => router.replace("/admin/sheets/login");
     return () => {
       onSessionLost = () => {};
     };
@@ -167,7 +167,7 @@ export function AdminApp() {
     try {
       await fetch("/api/admin/logout", { method: "POST" });
     } finally {
-      router.replace("/admin/login");
+      router.replace("/admin/sheets/login");
       router.refresh();
     }
   }
